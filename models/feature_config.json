@@ -1,0 +1,8 @@
+{
+  "features": [],
+  "target": "sales",
+  "lag_features": [],
+  "rolling_features": [],
+  "categorical_features": [],
+  "date_features": []
+}
