@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Retail Inventory Dashboard</title>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* ── Reset & Base ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0f1117;
+      --surface:   #1a1d27;
+      --card:      #21253a;
+      --border:    #2e3350;
+      --accent:    #7c6cfc;
+      --accent2:   #56cfdf;
+      --ok:        #22c55e;
+      --warn:      #f59e0b;
+      --danger:    #ef4444;
+      --text:      #e2e8f0;
+      --muted:     #8892a4;
+      --radius:    12px;
+      --shadow:    0 4px 24px rgba(0,0,0,.45);
+    }
+
+    html, body { height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; }
+
+    /* ── Layout ───────────────────────────────────────────── */
+    .shell { display: flex; min-height: 100vh; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 230px; min-height: 100vh; background: var(--surface);
+      border-right: 1px solid var(--border); padding: 28px 16px;
+      display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
+    }
+    .logo { font-size: 1.1rem; font-weight: 700; color: var(--accent); margin-bottom: 24px; display: flex; align-items: center; gap: 10px; }
+    .logo span { font-size: 1.5rem; }
+    .nav-btn {
+      display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+      border-radius: 8px; cursor: pointer; color: var(--muted);
+      border: none; background: none; text-align: left; font-size: .9rem;
+      transition: background .15s, color .15s; width: 100%;
+    }
+    .nav-btn .icon { font-size: 1.1rem; width: 20px; text-align: center; }
+    .nav-btn:hover { background: var(--card); color: var(--text); }
+    .nav-btn.active { background: var(--accent); color: #fff; font-weight: 600; }
+
+    .sidebar-footer { margin-top: auto; font-size: .78rem; color: var(--muted); line-height: 1.6; }
+    .health-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 6px; transition: background .3s; }
+    .health-dot.ok     { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+    .health-dot.warn   { background: var(--warn); }
+    .health-dot.error  { background: var(--danger); }
+
+    /* Main */
+    .main { flex: 1; padding: 32px 36px; overflow-y: auto; }
+
+    /* Page header */
+    .page-header { margin-bottom: 28px; }
+    .page-header h1 { font-size: 1.55rem; font-weight: 700; }
+    .page-header p  { color: var(--muted); margin-top: 4px; font-size: .9rem; }
+
+    /* Pages */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ── KPI Cards ────────────────────────────────────────── */
+    .kpi-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; margin-bottom: 28px; }
+    .kpi {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 20px 22px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .kpi-label { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .kpi-value { font-size: 2rem; font-weight: 700; line-height: 1; }
+    .kpi-value.ok     { color: var(--ok); }
+    .kpi-value.warn   { color: var(--warn); }
+    .kpi-value.danger { color: var(--danger); }
+    .kpi-value.accent { color: var(--accent); }
+    .kpi-sub  { font-size: .78rem; color: var(--muted); }
+
+    /* ── Cards ────────────────────────────────────────────── */
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 24px; margin-bottom: 24px;
+      box-shadow: var(--shadow);
+    }
+    .card-title { font-size: 1rem; font-weight: 600; margin-bottom: 18px; display: flex; align-items: center; gap: 8px; }
+
+    /* ── Table ────────────────────────────────────────────── */
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+    thead th { text-align: left; padding: 10px 14px; color: var(--muted); font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid var(--border); }
+    tbody td { padding: 11px 14px; border-bottom: 1px solid var(--border); }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: rgba(124,108,252,.06); }
+
+    /* Status badge */
+    .badge {
+      display: inline-block; padding: 2px 10px; border-radius: 999px;
+      font-size: .75rem; font-weight: 600;
+    }
+    .badge-ok       { background: rgba(34,197,94,.18);  color: var(--ok); }
+    .badge-reorder  { background: rgba(245,158,11,.18); color: var(--warn); }
+    .badge-critical { background: rgba(239,68,68,.18);  color: var(--danger); }
+
+    /* ── Controls ─────────────────────────────────────────── */
+    .controls { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 22px; align-items: flex-end; }
+    .ctrl-group { display: flex; flex-direction: column; gap: 6px; }
+    .ctrl-group label { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    select, input[type=number] {
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      padding: 8px 12px; border-radius: 8px; font-size: .88rem; outline: none;
+      transition: border-color .15s;
+    }
+    select:focus, input[type=number]:focus { border-color: var(--accent); }
+    select { min-width: 180px; cursor: pointer; }
+    input[type=number] { width: 110px; }
+
+    .btn {
+      padding: 9px 20px; border-radius: 8px; border: none; font-size: .88rem;
+      font-weight: 600; cursor: pointer; transition: opacity .15s;
+    }
+    .btn:hover { opacity: .85; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+
+    /* ── Chart wrapper ────────────────────────────────────── */
+    .chart-box { position: relative; height: 300px; }
+
+    /* ── Order Recommendation result ─────────────────────── */
+    .order-result { display: none; }
+    .order-result.show { display: block; }
+    .detail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin-top: 20px; }
+    .detail-item { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+    .detail-item .d-label { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
+    .detail-item .d-value { font-size: 1.3rem; font-weight: 700; color: var(--accent2); }
+    .big-qty { text-align: center; padding: 28px; border: 2px solid var(--accent); border-radius: var(--radius); }
+    .big-qty .qty-label { font-size: .85rem; color: var(--muted); margin-bottom: 8px; }
+    .big-qty .qty-value { font-size: 3rem; font-weight: 800; color: var(--accent); }
+    .big-qty .qty-unit { font-size: 1rem; color: var(--muted); }
+
+    /* ── Spinner ──────────────────────────────────────────── */
+    .spinner { display: none; align-items: center; gap: 10px; color: var(--muted); font-size: .88rem; padding: 12px 0; }
+    .spinner.show { display: flex; }
+    .spin { width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Alert ────────────────────────────────────────────── */
+    .alert { padding: 12px 16px; border-radius: 8px; font-size: .875rem; margin-bottom: 16px; display: none; }
+    .alert.show { display: block; }
+    .alert-warn { background: rgba(245,158,11,.12); border: 1px solid var(--warn); color: var(--warn); }
+    .alert-error { background: rgba(239,68,68,.12); border: 1px solid var(--danger); color: var(--danger); }
+
+    /* ── Slider ───────────────────────────────────────────── */
+    .slider-wrap { display: flex; align-items: center; gap: 12px; }
+    input[type=range] { accent-color: var(--accent); }
+
+    /* ── Responsive ───────────────────────────────────────── */
+    @media (max-width: 700px) {
+      .shell { flex-direction: column; }
+      .sidebar { width: 100%; min-height: auto; flex-direction: row; flex-wrap: wrap; padding: 12px; }
+      .sidebar-footer { display: none; }
+      .main { padding: 20px 16px; }
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ═══════════════ SIDEBAR ═══════════════ -->
+  <nav class="sidebar">
+    <div class="logo"><span>📦</span>RetailIQ</div>
+
+    <button class="nav-btn active" onclick="showPage('inventory', this)">
+      <span class="icon">🗄️</span> Inventory
+    </button>
+    <button class="nav-btn" onclick="showPage('forecast', this)">
+      <span class="icon">📈</span> Forecasting
+    </button>
+    <button class="nav-btn" onclick="showPage('orders', this)">
+      <span class="icon">🛒</span> Orders
+    </button>
+    <button class="nav-btn" onclick="showPage('health', this)">
+      <span class="icon">🩺</span> Health
+    </button>
+
+    <div class="sidebar-footer">
+      <div style="margin-bottom:8px;">
+        <span class="health-dot" id="sidebar-dot"></span>
+        <span id="sidebar-status">Checking…</span>
+      </div>
+      API: <code style="color:var(--accent2)">:8000</code><br>
+      Horizon: 7 days
+    </div>
+  </nav>
+
+  <!-- ═══════════════ MAIN ═══════════════════ -->
+  <main class="main">
+
+    <!-- ── INVENTORY PAGE ─────────────────── -->
+    <div class="page active" id="page-inventory">
+      <div class="page-header">
+        <h1>🗄️ Inventory Dashboard</h1>
+        <p>Real-time stock levels, reorder points, and status across all product families.</p>
+      </div>
+
+      <!-- Params -->
+      <div class="controls">
+        <div class="ctrl-group">
+          <label>Lead Time (days)</label>
+          <div class="slider-wrap">
+            <input type="range" id="inv-lead" min="1" max="30" value="7"
+              oninput="document.getElementById('inv-lead-val').textContent=this.value">
+            <span id="inv-lead-val">7</span>
+          </div>
+        </div>
+        <div class="ctrl-group">
+          <label>Service Level (Z)</label>
+          <div class="slider-wrap">
+            <input type="range" id="inv-svc" min="1.0" max="3.0" step="0.05" value="1.65"
+              oninput="document.getElementById('inv-svc-val').textContent=this.value">
+            <span id="inv-svc-val">1.65</span>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="loadInventory()">Refresh</button>
+      </div>
+
+      <!-- KPI -->
+      <div class="kpi-row" id="inv-kpis">
+        <div class="kpi"><div class="kpi-label">Total Families</div><div class="kpi-value accent" id="kpi-total">—</div></div>
+        <div class="kpi"><div class="kpi-label">OK</div><div class="kpi-value ok" id="kpi-ok">—</div></div>
+        <div class="kpi"><div class="kpi-label">Reorder</div><div class="kpi-value warn" id="kpi-reorder">—</div></div>
+        <div class="kpi"><div class="kpi-label">Critical</div><div class="kpi-value danger" id="kpi-critical">—</div></div>
+      </div>
+
+      <!-- Chart -->
+      <div class="card">
+        <div class="card-title">📊 Stock Levels by Family</div>
+        <div class="chart-box"><canvas id="inv-chart"></canvas></div>
+      </div>
+
+      <!-- Table -->
+      <div class="card">
+        <div class="card-title">📋 Full Inventory Table</div>
+        <div class="spinner show" id="inv-spin"><div class="spin"></div> Loading inventory…</div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Family</th>
+                <th>Current Stock</th>
+                <th>Reorder Point</th>
+                <th>Safety Stock</th>
+                <th>Avg Daily Sales</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="inv-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── FORECAST PAGE ──────────────────── -->
+    <div class="page" id="page-forecast">
+      <div class="page-header">
+        <h1>📈 Sales Forecasting</h1>
+        <p>7-day LightGBM sales forecast for any store + product family combination.</p>
+      </div>
+
+      <div class="controls">
+        <div class="ctrl-group">
+          <label>Product Family</label>
+          <select id="fc-family"><option>Loading…</option></select>
+        </div>
+        <div class="ctrl-group">
+          <label>Store</label>
+          <select id="fc-store"><option>Loading…</option></select>
+        </div>
+        <button class="btn btn-primary" onclick="loadForecast()">Generate Forecast</button>
+      </div>
+
+      <div class="alert alert-warn" id="fc-alert"></div>
+      <div class="spinner" id="fc-spin"><div class="spin"></div> Generating forecast…</div>
+
+      <!-- KPIs -->
+      <div class="kpi-row" id="fc-kpis" style="display:none">
+        <div class="kpi"><div class="kpi-label">Predicted Daily Sales</div><div class="kpi-value accent" id="fc-kpi-sales">—</div><div class="kpi-sub">units / day</div></div>
+        <div class="kpi"><div class="kpi-label">Forecast Horizon</div><div class="kpi-value accent">7</div><div class="kpi-sub">days</div></div>
+        <div class="kpi"><div class="kpi-label">Total Projected</div><div class="kpi-value accent" id="fc-kpi-total">—</div><div class="kpi-sub">units over 7 days</div></div>
+      </div>
+
+      <div class="card" id="fc-chart-card" style="display:none">
+        <div class="card-title">📉 Historical Sales + 7-Day Forecast</div>
+        <div class="chart-box"><canvas id="fc-chart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- ── ORDERS PAGE ────────────────────── -->
+    <div class="page" id="page-orders">
+      <div class="page-header">
+        <h1>🛒 Order Recommendations</h1>
+        <p>Calculate the recommended order quantity using the Order-Up-To model.</p>
+      </div>
+
+      <div class="controls">
+        <div class="ctrl-group">
+          <label>Product Family</label>
+          <select id="ord-family"><option>Loading…</option></select>
+        </div>
+        <div class="ctrl-group">
+          <label>Store</label>
+          <select id="ord-store"><option>Loading…</option></select>
+        </div>
+        <div class="ctrl-group">
+          <label>Lead Time (days)</label>
+          <input type="number" id="ord-lead" value="7" min="1" max="60" />
+        </div>
+        <div class="ctrl-group">
+          <label>Review Period (days)</label>
+          <input type="number" id="ord-review" value="7" min="1" max="60" />
+        </div>
+        <button class="btn btn-primary" onclick="loadOrder()">Calculate</button>
+      </div>
+
+      <div class="alert alert-error" id="ord-alert"></div>
+      <div class="spinner" id="ord-spin"><div class="spin"></div> Calculating…</div>
+
+      <div class="order-result" id="ord-result">
+        <div class="card">
+          <div class="big-qty">
+            <div class="qty-label">Recommended Order Quantity</div>
+            <div class="qty-value" id="ord-qty">—</div>
+            <div class="qty-unit">units</div>
+          </div>
+          <div class="detail-grid" id="ord-details"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── HEALTH PAGE ────────────────────── -->
+    <div class="page" id="page-health">
+      <div class="page-header">
+        <h1>🩺 App Health</h1>
+        <p>Live status of the API, dataset, and ML model.</p>
+      </div>
+      <div class="spinner show" id="health-spin"><div class="spin"></div> Pinging API…</div>
+      <div id="health-content"></div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  /* ═══════════════════════════════════════════════════════════
+     CONFIG
+  ═══════════════════════════════════════════════════════════ */
+  const API = window.location.protocol.startsWith('http')
+    ? window.location.origin
+    : 'http://127.0.0.1:8000';
+
+  /* chart instances (so we can destroy & recreate) */
+  let invChart = null, fcChart = null;
+
+  /* ═══════════════════════════════════════════════════════════
+     NAVIGATION
+  ═══════════════════════════════════════════════════════════ */
+  function showPage(name, btn) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('page-' + name).classList.add('active');
+    btn.classList.add('active');
+    if (name === 'health') loadHealth();
+  }
+
+  /* ═══════════════════════════════════════════════════════════
+     HELPERS
+  ═══════════════════════════════════════════════════════════ */
+  async function apiFetch(path) {
+    const res = await fetch(API + path);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      throw new Error(err.detail || res.statusText);
+    }
+    return res.json();
+  }
+
+  function spin(id, on) {
+    const el = document.getElementById(id);
+    if (el) on ? el.classList.add('show') : el.classList.remove('show');
+  }
+
+  function showAlert(id, msg, type = 'warn') {
+    const el = document.getElementById(id);
+    el.textContent = msg;
+    el.className = `alert alert-${type} show`;
+  }
+
+  function hideAlert(id) {
+    const el = document.getElementById(id);
+    el.classList.remove('show');
+  }
+
+  function statusBadge(s) {
+    const map = { OK: 'badge-ok', Reorder: 'badge-reorder', Critical: 'badge-critical' };
+    return `<span class="badge ${map[s] || ''}">${s}</span>`;
+  }
+
+  function populateSelect(id, items) {
+    const sel = document.getElementById(id);
+    sel.innerHTML = items.map(v => `<option value="${v}">${v}</option>`).join('');
+  }
+
+  /* ═══════════════════════════════════════════════════════════
+     BOOT — load dropdown data + health dot
+  ═══════════════════════════════════════════════════════════ */
+  async function boot() {
+    // Health dot
+    try {
+      const h = await apiFetch('/health');
+      const dot = document.getElementById('sidebar-dot');
+      const lbl = document.getElementById('sidebar-status');
+      if (h.status === 'ok') { dot.className = 'health-dot ok'; lbl.textContent = 'API Online'; }
+      else { dot.className = 'health-dot warn'; lbl.textContent = 'Degraded'; }
+    } catch { 
+      document.getElementById('sidebar-dot').className = 'health-dot error';
+      document.getElementById('sidebar-status').textContent = 'API Offline';
+    }
+
+    // Dropdowns
+    try {
+      const [families, stores] = await Promise.all([
+        apiFetch('/api/families'),
+        apiFetch('/api/stores'),
+      ]);
+      ['fc-family', 'ord-family'].forEach(id => populateSelect(id, families));
+      ['fc-store', 'ord-store'].forEach(id => populateSelect(id, stores));
+    } catch (e) { console.warn('Could not load dropdowns:', e); }
+
+    // Initial inventory load
+    loadInventory();
+  }
+
+  /* ═══════════════════════════════════════════════════════════
+     INVENTORY PAGE
+  ═══════════════════════════════════════════════════════════ */
+  async function loadInventory() {
+    const lead = document.getElementById('inv-lead').value;
+    const svc  = document.getElementById('inv-svc').value;
+    spin('inv-spin', true);
+
+    try {
+      const rows = await apiFetch(`/api/inventory?lead_time=${lead}&service_level=${svc}`);
+      spin('inv-spin', false);
+
+      // KPIs
+      const ok       = rows.filter(r => r.status === 'OK').length;
+      const reorder  = rows.filter(r => r.status === 'Reorder').length;
+      const critical = rows.filter(r => r.status === 'Critical').length;
+      document.getElementById('kpi-total').textContent    = rows.length;
+      document.getElementById('kpi-ok').textContent       = ok;
+      document.getElementById('kpi-reorder').textContent  = reorder;
+      document.getElementById('kpi-critical').textContent = critical;
+
+      // Table
+      const tbody = document.getElementById('inv-tbody');
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td>${r.family}</td>
+          <td>${r.current_stock}</td>
+          <td>${r.reorder_point}</td>
+          <td>${r.safety_stock}</td>
+          <td>${r.avg_daily_sales}</td>
+          <td>${statusBadge(r.status)}</td>
+        </tr>`).join('');
+
+      // Chart
+      if (typeof Chart !== 'undefined') {
+        const colorMap = { OK: '#22c55e', Reorder: '#f59e0b', Critical: '#ef4444' };
+        const labels   = rows.map(r => r.family.length > 14 ? r.family.slice(0,14)+'…' : r.family);
+        const values   = rows.map(r => r.current_stock);
+        const colors   = rows.map(r => colorMap[r.status] || '#7c6cfc');
+        const rop      = rows.map(r => r.reorder_point);
+
+        if (invChart) invChart.destroy();
+        invChart = new Chart(document.getElementById('inv-chart'), {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: 'Current Stock', data: values,
+                backgroundColor: colors.map(c => c + 'cc'), borderColor: colors, borderWidth: 1,
+              },
+              {
+                label: 'Reorder Point', data: rop,
+                type: 'line', borderColor: '#7c6cfc', borderDash: [5,4],
+                pointRadius: 0, borderWidth: 2, fill: false, tension: 0,
+              },
+            ],
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: '#e2e8f0', boxWidth: 14 } } },
+            scales: {
+              x: { ticks: { color: '#8892a4', maxRotation: 45 }, grid: { color: '#2e3350' } },
+              y: { ticks: { color: '#8892a4' }, grid: { color: '#2e3350' } },
+            },
+          },
+        });
+      }
+
+    } catch (e) {
+      spin('inv-spin', false);
+      document.getElementById('inv-tbody').innerHTML =
+        `<tr><td colspan="6" style="color:var(--danger);padding:16px">Error: ${e.message}</td></tr>`;
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════
+     FORECAST PAGE
+  ═══════════════════════════════════════════════════════════ */
+  async function loadForecast() {
+    const family = document.getElementById('fc-family').value;
+    const store  = document.getElementById('fc-store').value;
+    hideAlert('fc-alert');
+    spin('fc-spin', true);
+    document.getElementById('fc-kpis').style.display = 'none';
+    document.getElementById('fc-chart-card').style.display = 'none';
+    if (fcChart) { fcChart.destroy(); fcChart = null; }
+
+    try {
+      const data = await apiFetch(`/api/forecast?family=${encodeURIComponent(family)}&store=${store}`);
+      spin('fc-spin', false);
+
+      // KPIs
+      document.getElementById('fc-kpi-sales').textContent  = data.predicted_daily_sales.toFixed(2);
+      document.getElementById('fc-kpi-total').textContent  = (data.predicted_daily_sales * 7).toFixed(2);
+      document.getElementById('fc-kpis').style.display     = 'grid';
+      document.getElementById('fc-chart-card').style.display = 'block';
+
+      // Build chart datasets
+      const histDates  = data.history.map(h => h.date);
+      const histSales  = data.history.map(h => h.sales);
+      const fcDates    = data.forecast.map(f => f.date);
+      const fcSales    = data.forecast.map(f => f.predicted_sales);
+
+      // Stitch: last hist point → first fc point (visual connection)
+      const bridgeDate  = histDates.at(-1);
+      const bridgeSales = histSales.at(-1);
+
+      const allLabels = [...histDates, ...fcDates];
+      const histFull  = [...histSales, ...Array(fcDates.length).fill(null)];
+      const fcFull    = [...Array(histDates.length - 1).fill(null), bridgeSales, ...fcSales];
+
+      if (typeof Chart !== 'undefined') {
+        fcChart = new Chart(document.getElementById('fc-chart'), {
+          type: 'line',
+          data: {
+            labels: allLabels,
+            datasets: [
+              {
+                label: 'Historical Sales', data: histFull,
+                borderColor: '#56cfdf', backgroundColor: 'rgba(86,207,223,.08)',
+                borderWidth: 2, pointRadius: 1, tension: 0.3, fill: true,
+              },
+              {
+                label: '7-Day Forecast', data: fcFull,
+                borderColor: '#7c6cfc', backgroundColor: 'rgba(124,108,252,.12)',
+                borderWidth: 2.5, pointRadius: 4, borderDash: [6,4], tension: 0, fill: false,
+              },
+            ],
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: {
+              legend: { labels: { color: '#e2e8f0', boxWidth: 14 } },
+              tooltip: { mode: 'index', intersect: false },
+            },
+            scales: {
+              x: { ticks: { color: '#8892a4', maxTicksLimit: 12 }, grid: { color: '#2e3350' } },
+              y: { ticks: { color: '#8892a4' }, grid: { color: '#2e3350' } },
+            },
+          },
+        });
+      }
+
+    } catch (e) {
+      spin('fc-spin', false);
+      showAlert('fc-alert', '⚠️ ' + e.message, 'warn');
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════
+     ORDERS PAGE
+  ═══════════════════════════════════════════════════════════ */
+  async function loadOrder() {
+    const family = document.getElementById('ord-family').value;
+    const store  = document.getElementById('ord-store').value;
+    const lead   = document.getElementById('ord-lead').value;
+    const review = document.getElementById('ord-review').value;
+    hideAlert('ord-alert');
+    spin('ord-spin', true);
+    document.getElementById('ord-result').classList.remove('show');
+
+    try {
+      const d = await apiFetch(
+        `/api/order?family=${encodeURIComponent(family)}&store=${store}&lead_time=${lead}&review_period=${review}`
+      );
+      spin('ord-spin', false);
+
+      document.getElementById('ord-qty').textContent = d.recommended_order_qty.toFixed(2);
+
+      const details = [
+        { label: 'Avg Daily Sales',  value: d.avg_daily_sales },
+        { label: 'Std Daily Sales',  value: d.std_daily_sales },
+        { label: 'Current Stock',    value: d.current_stock },
+        { label: 'Safety Stock',     value: d.safety_stock },
+        { label: 'Reorder Point',    value: d.reorder_point },
+        { label: 'Lead Time',        value: d.lead_time_days + ' days' },
+        { label: 'Review Period',    value: d.review_period_days + ' days' },
+      ];
+
+      document.getElementById('ord-details').innerHTML = details.map(it => `
+        <div class="detail-item">
+          <div class="d-label">${it.label}</div>
+          <div class="d-value">${typeof it.value === 'number' ? it.value.toFixed(2) : it.value}</div>
+        </div>`).join('');
+
+      document.getElementById('ord-result').classList.add('show');
+
+    } catch (e) {
+      spin('ord-spin', false);
+      showAlert('ord-alert', '⚠️ ' + e.message, 'error');
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════
+     HEALTH PAGE
+  ═══════════════════════════════════════════════════════════ */
+  async function loadHealth() {
+    spin('health-spin', true);
+    document.getElementById('health-content').innerHTML = '';
+
+    try {
+      const h = await apiFetch('/health');
+      spin('health-spin', false);
+
+      const statusColor = h.status === 'ok' ? 'var(--ok)' : 'var(--warn)';
+      const modelColor  = h.model?.loaded ? 'var(--ok)' : 'var(--danger)';
+      const modelText   = h.model?.loaded ? '✅ Loaded' : '❌ Not found';
+
+      document.getElementById('health-content').innerHTML = `
+        <div class="kpi-row">
+          <div class="kpi">
+            <div class="kpi-label">API Status</div>
+            <div class="kpi-value" style="color:${statusColor};font-size:1.3rem">${h.status.toUpperCase()}</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Dataset Rows</div>
+            <div class="kpi-value accent">${h.dataset?.rows?.toLocaleString() ?? '—'}</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Families</div>
+            <div class="kpi-value accent">${h.dataset?.families ?? '—'}</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Stores</div>
+            <div class="kpi-value accent">${h.dataset?.stores ?? '—'}</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📋 System Details</div>
+          <table>
+            <thead><tr><th>Property</th><th>Value</th></tr></thead>
+            <tbody>
+              <tr><td>API Timestamp</td><td>${h.timestamp}</td></tr>
+              <tr><td>Dataset Date Range</td><td>${h.dataset?.date_range?.from} → ${h.dataset?.date_range?.to}</td></tr>
+              <tr><td>Model File</td><td><code>${h.model?.file}</code></td></tr>
+              <tr><td>Model Status</td><td style="color:${modelColor}">${modelText}</td></tr>
+            </tbody>
+          </table>
+        </div>`;
+    } catch (e) {
+      spin('health-spin', false);
+      document.getElementById('health-content').innerHTML = `
+        <div class="card" style="border-color:var(--danger)">
+          <div class="card-title" style="color:var(--danger)">❌ API Unreachable</div>
+          <p style="color:var(--muted)">${e.message}</p>
+          <p style="margin-top:12px;color:var(--muted);font-size:.85rem">
+            Make sure the API is running:<br>
+            <code style="color:var(--accent2)">uvicorn api:app --reload --port 8000</code>
+          </p>
+        </div>`;
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════
+     INIT
+  ═══════════════════════════════════════════════════════════ */
+  boot();
+</script>
+</body>
+</html>

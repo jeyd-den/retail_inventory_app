@@ -26,15 +26,16 @@ ENV/
 .ipynb_checkpoints/
 *.ipynb
 
-# Data (large files — track via DVC or similar)
+# Data (large files — keep compact deploy slice tracked instead of 643 MB full CSV)
+data/featured_data.csv
 data/*.parquet
 data/*.feather
 data/*.db
 
-# Models (large binary files)
-models/*.txt
+# Models (keep trained LightGBM model tracked; ignore other large artifacts)
 models/*.pkl
 models/*.joblib
+!models/final_lgb_model.txt
 
 # OS
 .DS_Store
