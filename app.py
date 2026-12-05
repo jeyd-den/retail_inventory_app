@@ -33,6 +33,11 @@ def load_data():
         raise FileNotFoundError(f"Dataset not found at {full_path} or {deploy_path}")
     df = pd.read_csv(data_path)
     df['date'] = pd.to_datetime(df['date'])
+    if 'current_stock' not in df.columns:
+        rng = np.random.default_rng(seed=42)
+        keys = df[['store_nbr', 'family']].drop_duplicates()
+        keys['current_stock'] = rng.integers(0, 100, size=len(keys))
+        df = df.merge(keys, on=['store_nbr', 'family'], how='left')
     return df
 
 try:
