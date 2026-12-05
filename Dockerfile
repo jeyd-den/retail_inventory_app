@@ -12,7 +12,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY api.py forecast.py inventory.py app.py ./
 COPY frontend/ ./frontend/
 COPY models/ ./models/
-COPY data/featured_data_deploy.csv.gz ./data/
+COPY data/featured_data_deploy.csv ./data/
 
 # Hugging Face Spaces uses port 7860; Render/Railway override via $PORT
 ENV PORT=7860

@@ -93,7 +93,7 @@ xdg-open frontend/index.html   # Linux
 If you want a **permanent 24/7 HTTPS link** you can paste into PowerPoint (so your professor can open it anytime even when your laptop is off), deploy the app to **Render** or **Hugging Face Spaces** (both have free tiers):
 
 ### Step 1 — Push the deploy-ready code to GitHub
-> `data/featured_data.csv` (643 MB) is too large for GitHub, so the app automatically falls back to the compact 9.1 MB `data/featured_data_deploy.csv.gz` (latest 90 days, all 54 stores & 33 families) when deployed.
+> `data/featured_data.csv` (643 MB) is too large for GitHub, so the app automatically falls back to the compact 6.2 MB `data/featured_data_deploy.csv` (latest 30 days, all 54 stores & 33 families) when deployed.
 
 ```bash
 cd /Users/mac/Desktop/retail_inventory_app
@@ -114,7 +114,7 @@ git push origin main
 #### Option B: Hugging Face Spaces (Recommended if you want no sleep timeout & 16 GB RAM)
 1. Go to [huggingface.co/new-space](https://huggingface.co/new-space).
 2. Choose **Docker** → **Blank**, give it a name (e.g. `smartstock-ai`), and create the Space.
-3. Upload or push the repository files (`Dockerfile`, `api.py`, `forecast.py`, `inventory.py`, `app.py`, `requirements.txt`, `frontend/`, `models/`, `data/featured_data_deploy.csv.gz`).
+3. Upload or push the repository files (`Dockerfile`, `api.py`, `forecast.py`, `inventory.py`, `app.py`, `requirements.txt`, `frontend/`, `models/`, `data/featured_data_deploy.csv`).
 4. Once built, your permanent link is `https://<your-username>-smartstock-ai.hf.space`.
 
 ---

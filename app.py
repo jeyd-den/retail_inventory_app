@@ -24,7 +24,7 @@ st.markdown("Welcome to the Retail Inventory App. Manage your stock levels and p
 @st.cache_data
 def load_data():
     full_path = BASE_DIR / "data" / "featured_data.csv"
-    deploy_path = BASE_DIR / "data" / "featured_data_deploy.csv.gz"
+    deploy_path = BASE_DIR / "data" / "featured_data_deploy.csv"
     if full_path.exists() and full_path.stat().st_size > 1024 and not os.getenv("USE_DEPLOY_DATA"):
         data_path = full_path
     elif deploy_path.exists():

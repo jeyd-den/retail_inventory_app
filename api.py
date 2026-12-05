@@ -68,7 +68,7 @@ if FRONTEND_DIR.exists():
 def _load_data() -> pd.DataFrame:
     """Load and cache the featured dataset from disk."""
     full_path = BASE_DIR / "data" / "featured_data.csv"
-    deploy_path = BASE_DIR / "data" / "featured_data_deploy.csv.gz"
+    deploy_path = BASE_DIR / "data" / "featured_data_deploy.csv"
     if full_path.exists() and full_path.stat().st_size > 1024 and not os.getenv("USE_DEPLOY_DATA"):
         data_path = full_path
     elif deploy_path.exists():
